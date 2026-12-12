@@ -1,0 +1,180 @@
+#include "BoardGame_Framework.h"
+#include <iostream>
+#include <vector>
+#include <optional>
+
+using namespace std;
+
+class DiamondBoard : public bgf::Board<char> {
+private:
+    char cells[5][5];
+
+    bool inside_shape(int row, int col) const {
+        if (row == 0 && col == 2) return true;
+        if (row == 1 && col >= 1 && col <= 3) return true;
+        if (row == 2 && col >= 0 && col <= 4) return true;
+        if (row == 3 && col >= 1 && col <= 3) return true;
+        if (row == 4 && col == 2) return true;
+        return false;
+    }
+
+    bool check_row(char symbol, int target) const {
+        for (int r = 0; r < 5; r++) {
+            int count = 0;
+            for (int c = 0; c < 5; c++) {
+                if (inside_shape(r, c) && cells[r][c] == symbol) {
+                    count++;
+                    if (count >= target) return true;
+                } else {
+                    count = 0;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool check_col(char symbol, int target) const {
+        for (int c = 0; c < 5; c++) {
+            int count = 0;
+            for (int r = 0; r < 5; r++) {
+                if (inside_shape(r, c) && cells[r][c] == symbol) {
+                    count++;
+                    if (count >= target) return true;
+                } else {
+                    count = 0;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool check_main_diag(char symbol, int target) const {
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                int count = 0;
+                int x = r, y = c;
+                while (x < 5 && y < 5 && inside_shape(x, y) && cells[x][y] == symbol) {
+                    count++;
+                    if (count >= target) return true;
+                    x++;
+                    y++;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool check_anti_diag(char symbol, int target) const {
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                int count = 0;
+                int x = r, y = c;
+                while (x < 5 && y >= 0 && inside_shape(x, y) && cells[x][y] == symbol) {
+                    count++;
+                    if (count >= target) return true;
+                    x++;
+                    y--;
+                }
+            }
+        }
+        return false;
+    }
+
+public:
+    DiamondBoard() {
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                if (inside_shape(r, c)) {
+                    cells[r][c] = '.';
+                } else {
+                    cells[r][c] = ' ';
+                }
+            }
+        }
+    }
+
+    bool update_board(const bgf::Move<char>& move) override {
+        int row = move.get_x();
+        int col = move.get_y();
+
+        if (row < 0 || row >= 5 || col < 0 || col >= 5)
+            return false;
+        if (!inside_shape(row, col))
+            return false;
+        if (cells[row][col] != '.')
+            return false;
+
+        cells[row][col] = move.get_symbol();
+        return true;
+    }
+
+    bool is_win(char symbol) const override {
+        bool r3 = check_row(symbol, 3);
+        bool c3 = check_col(symbol, 3);
+        bool d1_3 = check_main_diag(symbol, 3);
+        bool d2_3 = check_anti_diag(symbol, 3);
+
+        bool r4 = check_row(symbol, 4);
+        bool c4 = check_col(symbol, 4);
+        bool d1_4 = check_main_diag(symbol, 4);
+        bool d2_4 = check_anti_diag(symbol, 4);
+
+        if (r3 && (c4 || d1_4 || d2_4)) return true;
+        if (c3 && (r4 || d1_4 || d2_4)) return true;
+        if (d1_3 && (r4 || c4 || d2_4)) return true;
+        if (d2_3 && (r4 || c4 || d1_4)) return true;
+
+        return false;
+    }
+
+    bool is_draw() const override {
+        if (is_win('X') || is_win('O')) return false;
+
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                if (inside_shape(r, c) && cells[r][c] == '.') {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    vector<vector<char>> get_display_matrix() const override {
+        vector<vector<char>> matrix(5, vector<char>(5));
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                matrix[r][c] = cells[r][c];
+            }
+        }
+        return matrix;
+    }
+
+    vector<bgf::Move<char>> get_valid_moves(char symbol) const override {
+        vector<bgf::Move<char>> available;
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                if (inside_shape(r, c) && cells[r][c] == '.') {
+                    available.push_back(bgf::Move<char>(r, c, symbol));
+                }
+            }
+        }
+        return available;
+    }
+};
+
+class DiamondUI : public bgf::ConsoleUI<char> {
+public:
+    optional<bgf::Move<char>> get_human_move(bgf::Player<char>& player) override {
+        int row, col;
+        cout << player.get_name() << " (" << player.get_symbol() << ") enter row and column (0-4): ";
+        cin >> row >> col;
+
+        if (cin.fail()) {
+            cin.clear();
+            cin.ignore(1000, '\n');
+            return nullopt;
+        }
+        return bgf::Move<char>(row, col, player.get_symbol());
+    }
+};
