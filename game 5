@@ -1,0 +1,105 @@
+#include "BoardGame_Framework.h"
+#include <iostream>
+#include <vector>
+#include <optional>
+
+using namespace std;
+
+class MisereBoard : public bgf::Board<char> {
+private:
+    char cells[3][3];
+    int played_moves;
+
+    bool check_line(char symbol) const {
+        for (int i = 0; i < 3; i++) {
+            if (cells[i][0] == symbol && cells[i][1] == symbol && cells[i][2] == symbol)
+                return true;
+            if (cells[0][i] == symbol && cells[1][i] == symbol && cells[2][i] == symbol)
+                return true;
+        }
+        if (cells[0][0] == symbol && cells[1][1] == symbol && cells[2][2] == symbol)
+            return true;
+        if (cells[0][2] == symbol && cells[1][1] == symbol && cells[2][0] == symbol)
+            return true;
+
+        return false;
+    }
+
+public:
+    MisereBoard() {
+        played_moves = 0;
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                cells[i][j] = '.';
+            }
+        }
+    }
+
+    bool update_board(const bgf::Move<char>& move) override {
+        int row = move.get_x();
+        int col = move.get_y();
+
+        if (row < 0 || row >= 3 || col < 0 || col >= 3)
+            return false;
+        if (cells[row][col] != '.')
+            return false;
+
+        cells[row][col] = move.get_symbol();
+        played_moves++;
+        return true;
+    }
+
+    bool is_lose(char symbol) const override {
+        return check_line(symbol);
+    }
+
+    bool is_win(char symbol) const override {
+        char opponent = (symbol == 'X') ? 'O' : 'X';
+        return check_line(opponent);
+    }
+
+    bool is_draw() const override {
+        if (played_moves == 9 && !check_line('X') && !check_line('O')) {
+            return true;
+        }
+        return false;
+    }
+
+    vector<vector<char>> get_display_matrix() const override {
+        vector<vector<char>> matrix(3, vector<char>(3));
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                matrix[i][j] = cells[i][j];
+            }
+        }
+        return matrix;
+    }
+
+    vector<bgf::Move<char>> get_valid_moves(char symbol) const override {
+        vector<bgf::Move<char>> available;
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                if (cells[i][j] == '.') {
+                    available.push_back(bgf::Move<char>(i, j, symbol));
+                }
+            }
+        }
+        return available;
+    }
+};
+
+class MisereUI : public bgf::ConsoleUI<char> {
+public:
+    optional<bgf::Move<char>> get_human_move(bgf::Player<char>& player) override {
+        int row, col;
+        cout << player.get_name() << " (" << player.get_symbol() << ") enter row and column (0-2): ";
+        cin >> row >> col;
+
+        if (cin.fail()) {
+            cin.clear();
+            cin.ignore(1000, '\n');
+            return nullopt;
+        }
+        return bgf::Move<char>(row, col, player.get_symbol());
+    }
+};
